@@ -3,9 +3,17 @@ name: UX Daily Brief Deployment
 on:
   workflow_dispatch:
     inputs:
-      commit_sha:
-        description: "Full 40-character Git commit SHA"
+      mode:
+        description: "Deploy latest tested main (default), or explicitly rollback"
         required: true
+        type: choice
+        default: deploy_latest
+        options:
+          - deploy_latest
+          - rollback
+      commit_sha:
+        description: "Full 40-character SHA; required only in rollback mode"
+        required: false
         type: string
 
 permissions:
@@ -34,18 +42,42 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET_SHA: ${{ inputs.commit_sha }}
+          DEPLOY_MODE: ${{ inputs.mode }}
+          ROLLBACK_SHA: ${{ inputs.commit_sha }}
         shell: bash
         run: |
           set -euo pipefail
 
-          if [[ ! "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "ERROR: Full 40-character SHA required"
-            exit 1
-          fi
+          # Recheck remote main at dispatch time, not the local checkout.
+          git fetch origin main
+          MAIN_SHA="$(git rev-parse origin/main)"
 
-          git cat-file -e "${TARGET_SHA}^{commit}"
-          git merge-base --is-ancestor "$TARGET_SHA" origin/main
+          case "$DEPLOY_MODE" in
+            deploy_latest)
+              if [[ -n "$ROLLBACK_SHA" ]]; then
+                echo "ERROR: commit_sha must be empty in deploy_latest mode"
+                exit 1
+              fi
+              TARGET_SHA="$MAIN_SHA"
+              ;;
+            rollback)
+              if [[ ! "$ROLLBACK_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+                echo "ERROR: rollback requires a full 40-character SHA"
+                exit 1
+              fi
+              TARGET_SHA="$ROLLBACK_SHA"
+              git cat-file -e "${TARGET_SHA}^{commit}"
+              git merge-base --is-ancestor "$TARGET_SHA" "$MAIN_SHA"
+              echo "::warning::EXPLICIT ROLLBACK to $TARGET_SHA (main: $MAIN_SHA)"
+              ;;
+            *)
+              echo "ERROR: unsupported mode: $DEPLOY_MODE"
+              exit 1
+              ;;
+          esac
+
+          echo "Deployment mode: $DEPLOY_MODE"
+          echo "Selected commit: $TARGET_SHA"
 
           COUNT="$(gh api -X GET \
             "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs" \
@@ -57,6 +89,15 @@ jobs:
           if [[ "$COUNT" -lt 1 ]]; then
             echo "ERROR: No successful push CI for this commit"
             exit 1
+          fi
+
+          # Prevent a newer main merge during verification from going unnoticed.
+          if [[ "$DEPLOY_MODE" == "deploy_latest" ]]; then
+            LATEST_MAIN="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main" --jq '.commit.sha')"
+            if [[ "$LATEST_MAIN" != "$TARGET_SHA" ]]; then
+              echo "ERROR: main advanced during verification; rerun workflow"
+              exit 1
+            fi
           fi
 
           echo "sha=$TARGET_SHA" >> "$GITHUB_OUTPUT"
