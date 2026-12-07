@@ -27,7 +27,7 @@ def test_valid_entry():
 
 def test_summary_too_short():
     entry = replace(
-        sample_entry(), summary=" ".join(["Word"] * 69)
+        sample_entry(), summary=" ".join(["Word"] * 24)
     )
     assert "invalid_summary_length" in validate_entry(entry)
 
@@ -53,3 +53,33 @@ def test_missing_ux_impact():
 
 def test_word_count_with_hyphens():
     assert word_count("Human-centered design matters.") == 3
+
+
+def test_summary_52_words_allowed():
+    from dataclasses import replace
+
+    entry = replace(
+        sample_entry(),
+        summary=" ".join(["Word"] * 52),
+    )
+    assert "invalid_summary_length" not in validate_entry(entry)
+
+
+def test_summary_25_words_allowed():
+    from dataclasses import replace
+
+    entry = replace(
+        sample_entry(),
+        summary=" ".join(["Word"] * 25),
+    )
+    assert "invalid_summary_length" not in validate_entry(entry)
+
+
+def test_summary_24_words_rejected():
+    from dataclasses import replace
+
+    entry = replace(
+        sample_entry(),
+        summary=" ".join(["Word"] * 24),
+    )
+    assert "invalid_summary_length" in validate_entry(entry)

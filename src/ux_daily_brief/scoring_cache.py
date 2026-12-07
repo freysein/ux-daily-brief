@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from ux_daily_brief.models import Article
+from ux_daily_brief.youtube import is_youtube
 from ux_daily_brief import ollama_scoring
 
 
@@ -37,6 +38,9 @@ def cache_key(article: Article) -> str:
 
 
 def load_cached(article: Article) -> dict | None:
+    # A title/description cache cannot prove transcript availability or identity.
+    if is_youtube(article):
+        return None
     path = CACHE_DIR / f"{cache_key(article)}.json"
 
     if not path.exists():
@@ -54,6 +58,8 @@ def load_cached(article: Article) -> dict | None:
 
 
 def save_cached(article: Article, result: dict) -> Path:
+    if is_youtube(article):
+        raise ValueError("Transcript scoring must not use the excerpt cache")
     if result.get("status") != "scored":
         raise ValueError("Only successful scores may be cached")
 

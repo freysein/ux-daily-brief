@@ -8,6 +8,8 @@ from pathlib import Path
 
 from ux_daily_brief.article_pipeline import extract_from_inbox
 from ux_daily_brief.collectors.rss import collect_rss
+from ux_daily_brief.collectors.youtube import collect_youtube
+from ux_daily_brief.youtube import is_youtube
 from ux_daily_brief.deduplication import deduplicate_articles
 from ux_daily_brief.prioritization import prioritize_articles
 from ux_daily_brief.ollama_scoring import assess_article
@@ -61,6 +63,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit-per-feed", type=int, default=10)
     parser.add_argument("--max-new", type=int, default=0)
+    parser.add_argument("--include-youtube", action="store_true", help="Opt in to configured YouTube feeds and full transcript analysis")
     args = parser.parse_args()
 
     if args.limit_per_feed < 1 or args.max_new < 0:
@@ -68,6 +71,11 @@ def main():
 
     newsletters = extract_from_inbox(INBOX)
     rss_articles, rss_status = collect_rss(args.limit_per_feed)
+
+    if args.include_youtube:
+        videos, video_status = collect_youtube(args.limit_per_feed)
+        rss_articles.extend(videos)
+        rss_status.update(video_status)
 
     combined = newsletters + rss_articles
     articles = prioritize_articles(
@@ -119,14 +127,16 @@ def main():
                         assessment.score.components
                     )
 
-                    save_cached(article, {
+                    cache_result = {
                         "status": "scored",
                         "score": assessment.score.total,
                         "score_components": assessment.score.components,
                         "reason": assessment.reason,
                         "ux_impact": assessment.ux_impact,
                         "insufficient_context": False,
-                    })
+                    }
+                    if not is_youtube(article):
+                        save_cached(article, cache_result)
 
             except Exception as error:
                 entry["status"] = "error"

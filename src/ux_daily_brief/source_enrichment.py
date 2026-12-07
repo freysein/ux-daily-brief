@@ -11,6 +11,7 @@ from ux_daily_brief.fulltext_page import (
     fetch_page_text,
 )
 from ux_daily_brief.models import Article
+from ux_daily_brief.youtube import fetch_transcript, is_youtube, TranscriptError
 
 
 FULLTEXT_SOURCES = {"smashing", "page"}
@@ -24,6 +25,13 @@ class EnrichmentResult:
 
 
 def enrich_article(article: Article) -> EnrichmentResult:
+    if is_youtube(article):
+        try:
+            transcript = fetch_transcript(article.url)
+            return EnrichmentResult(context=transcript.text, status="enriched")
+        except TranscriptError as exc:
+            return EnrichmentResult(context=None, status="fetch_failed", reason=str(exc))
+
     if article.source not in FULLTEXT_SOURCES:
         return EnrichmentResult(
             context=None,
