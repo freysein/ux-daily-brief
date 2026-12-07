@@ -8,6 +8,8 @@ from pathlib import Path
 
 from ux_daily_brief.article_pipeline import extract_from_inbox
 from ux_daily_brief.collectors.rss import collect_rss
+from ux_daily_brief.collectors.youtube import collect_youtube
+from ux_daily_brief.youtube import is_youtube
 from ux_daily_brief.deduplication import deduplicate_articles
 from ux_daily_brief.prioritization import prioritize_articles
 from ux_daily_brief.ollama_scoring import assess_article
@@ -61,18 +63,32 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit-per-feed", type=int, default=10)
     parser.add_argument("--max-new", type=int, default=0)
+    parser.add_argument("--include-youtube", action="store_true", help="Opt in to configured YouTube feeds and full transcript analysis")
+    parser.add_argument("--max-youtube-new", type=int, default=5, help="Limit new transcript-based scoring attempts per run")
     args = parser.parse_args()
 
-    if args.limit_per_feed < 1 or args.max_new < 0:
+    if args.limit_per_feed < 1 or args.max_new < 0 or args.max_youtube_new < 1:
         parser.error("Invalid limits")
 
     newsletters = extract_from_inbox(INBOX)
     rss_articles, rss_status = collect_rss(args.limit_per_feed)
 
+    if args.include_youtube:
+        videos, video_status = collect_youtube(args.limit_per_feed)
+        rss_articles.extend(videos)
+        rss_status.update(video_status)
+
     combined = newsletters + rss_articles
     articles = prioritize_articles(
         deduplicate_articles(combined)
     )
+
+    # Reserve limited scoring capacity for videos, otherwise keyword sorting
+    # can defer every video behind the regular newsletter/RSS candidates.
+    if args.include_youtube:
+        articles = [a for a in articles if is_youtube(a)] + [
+            a for a in articles if not is_youtube(a)
+        ]
 
     print("Newsletter articles:", len(newsletters), flush=True)
     print("RSS articles:", len(rss_articles), flush=True)
@@ -83,6 +99,7 @@ def main():
 
     results = []
     new_assessments = 0
+    new_video_assessments = 0
 
     for index, article in enumerate(articles, 1):
         cached = load_cached(article)
@@ -92,6 +109,12 @@ def main():
             entry.update(cached)
             entry["cached"] = True
 
+        elif (is_youtube(article) and args.include_youtube
+              and new_video_assessments >= args.max_youtube_new):
+            entry = article.to_dict()
+            entry["status"] = "deferred"
+            entry["cached"] = False
+
         elif args.max_new and new_assessments >= args.max_new:
             entry = article.to_dict()
             entry["status"] = "deferred"
@@ -99,6 +122,8 @@ def main():
 
         else:
             new_assessments += 1
+            if is_youtube(article):
+                new_video_assessments += 1
             entry = article.to_dict()
             entry["cached"] = False
 
@@ -119,14 +144,16 @@ def main():
                         assessment.score.components
                     )
 
-                    save_cached(article, {
+                    cache_result = {
                         "status": "scored",
                         "score": assessment.score.total,
                         "score_components": assessment.score.components,
                         "reason": assessment.reason,
                         "ux_impact": assessment.ux_impact,
                         "insufficient_context": False,
-                    })
+                    }
+                    if not is_youtube(article):
+                        save_cached(article, cache_result)
 
             except Exception as error:
                 entry["status"] = "error"
@@ -154,6 +181,7 @@ def main():
     print("Cached:", sum(x.get("cached", False) for x in results))
     print("Qualified:", sum(x["qualified"] for x in results))
     print("New assessments:", new_assessments)
+    print("New YouTube assessments:", new_video_assessments)
     print("REPORT:", OUTPUT)
     print("INCREMENTAL SCORING: COMPLETE")
 

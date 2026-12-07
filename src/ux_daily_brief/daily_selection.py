@@ -65,6 +65,11 @@ def build_daily_selection(
     candidates = preliminary.selected
 
     def article_age(article: Article):
+        if article.origin == "youtube":
+            timestamp = article.published_at or article.received_at
+            if timestamp is None or timestamp.tzinfo is None:
+                return None
+            return now - timestamp
         timestamp = (
             article.published_at
             if article.origin == "rss"

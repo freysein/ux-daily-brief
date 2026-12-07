@@ -52,7 +52,7 @@ def validate_entry(entry: BriefEntry) -> list[str]:
     }:
         errors.append("invalid_editorial_classification")
 
-    if not 70 <= word_count(entry.summary) <= 100:
+    if not 25 <= word_count(entry.summary) <= 100:
         errors.append("invalid_summary_length")
 
     if not entry.ux_impact.strip():

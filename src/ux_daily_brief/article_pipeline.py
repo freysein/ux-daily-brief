@@ -6,6 +6,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from ux_daily_brief.models import Article
+from ux_daily_brief.youtube import extract_video_links, video_id
 from ux_daily_brief.extractors.nngroup import extract_articles as extract_nngroup
 from ux_daily_brief.extractors.wired import extract_articles as extract_wired
 from ux_daily_brief.extractors.jakob_nielsen import (
@@ -135,19 +136,30 @@ def extract_from_newsletter(message: dict) -> list[Article]:
         candidates = extractor(html)
     received_at = parse_received_at(message.get("received_at"))
 
+    known_videos = {video_id(item["url"]) for item in candidates}
+    for video in extract_video_links(str(message.get("body_html") or ""), str(message.get("body_text") or "")):
+        if video_id(video["url"]) not in known_videos:
+            candidates.append({**video, "source": source})
+            known_videos.add(video_id(video["url"]))
+
+    for item in candidates:
+        identifier = video_id(item["url"])
+        if identifier:
+            item["url"] = f"https://www.youtube.com/watch?v={identifier}"
+
     return [
         Article(
             source=item["source"],
             title=item["title"],
             url=item["url"],
             excerpt=item["excerpt"],
-            origin="newsletter",
+            origin="youtube" if video_id(item["url"]) else "newsletter",
             received_at=received_at,
             review_status=(
                 "review"
-                if item.get("review_status") == "review" or needs_editorial_review(
+                if item.get("review_status") == "review" or (not video_id(item["url"]) and needs_editorial_review(
                     item["source"], item["title"], item["excerpt"]
-                )
+                ))
                 else "candidate"
             ),
         )

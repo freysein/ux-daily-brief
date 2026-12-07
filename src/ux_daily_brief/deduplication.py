@@ -4,6 +4,7 @@ import re
 import unicodedata
 
 from ux_daily_brief.models import Article
+from ux_daily_brief.youtube import video_id
 
 
 def normalized_title(title: str) -> str:
@@ -16,7 +17,8 @@ def deduplicate_articles(articles: list[Article]) -> list[Article]:
     unique: dict[tuple[str, str], Article] = {}
 
     for article in articles:
-        key = (article.source, normalized_title(article.title))
+        identifier = video_id(article.url)
+        key = ("youtube", identifier) if identifier else (article.source, normalized_title(article.title))
 
         if not key[1]:
             continue

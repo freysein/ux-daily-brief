@@ -11,6 +11,7 @@ from ux_daily_brief.brief_generation import (
     generate_brief_entry,
 )
 from ux_daily_brief.models import Article
+from ux_daily_brief.youtube import is_youtube
 from ux_daily_brief.source_enrichment import (
     EnrichmentResult,
     enrich_article,
@@ -72,6 +73,9 @@ def generate_brief(
 
         try:
             enrichment = enrich(article)
+
+            if is_youtube(article) and (enrichment.status != "enriched" or not enrichment.context):
+                raise BriefGenerationError(enrichment.reason or "Full video transcript required")
 
             entry = generate(
                 article,

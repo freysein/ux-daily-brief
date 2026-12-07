@@ -176,7 +176,7 @@ def test_editorial_rules_in_generation_prompt():
 
     prompt = post.call_args.kwargs["json"]["prompt"]
 
-    assert "Target 85 English words" in prompt
+    assert "Prefer 40 to 70 English words" in prompt
     assert "Mention each finding or recommendation only once" in prompt
     assert "The UX impact explains what practitioners should do" in prompt
 
@@ -201,6 +201,6 @@ def test_editorial_rules_in_repair_prompt():
 
     repair_prompt = post.call_args_list[1].kwargs["json"]["prompt"]
 
-    assert "TARGET 85 English words" in repair_prompt
+    assert "Rewrite the summary concisely" in repair_prompt
     assert "Mention each finding or recommendation only once" in repair_prompt
     assert "Do not repeat summary sentences in the UX impact" in repair_prompt
