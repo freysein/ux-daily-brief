@@ -64,9 +64,10 @@ def main():
     parser.add_argument("--limit-per-feed", type=int, default=10)
     parser.add_argument("--max-new", type=int, default=0)
     parser.add_argument("--include-youtube", action="store_true", help="Opt in to configured YouTube feeds and full transcript analysis")
+    parser.add_argument("--max-youtube-new", type=int, default=5, help="Limit new transcript-based scoring attempts per run")
     args = parser.parse_args()
 
-    if args.limit_per_feed < 1 or args.max_new < 0:
+    if args.limit_per_feed < 1 or args.max_new < 0 or args.max_youtube_new < 1:
         parser.error("Invalid limits")
 
     newsletters = extract_from_inbox(INBOX)
@@ -82,6 +83,13 @@ def main():
         deduplicate_articles(combined)
     )
 
+    # Reserve limited scoring capacity for videos, otherwise keyword sorting
+    # can defer every video behind the regular newsletter/RSS candidates.
+    if args.include_youtube:
+        articles = [a for a in articles if is_youtube(a)] + [
+            a for a in articles if not is_youtube(a)
+        ]
+
     print("Newsletter articles:", len(newsletters), flush=True)
     print("RSS articles:", len(rss_articles), flush=True)
     print("Unique articles:", len(articles), flush=True)
@@ -91,6 +99,7 @@ def main():
 
     results = []
     new_assessments = 0
+    new_video_assessments = 0
 
     for index, article in enumerate(articles, 1):
         cached = load_cached(article)
@@ -100,6 +109,12 @@ def main():
             entry.update(cached)
             entry["cached"] = True
 
+        elif (is_youtube(article) and args.include_youtube
+              and new_video_assessments >= args.max_youtube_new):
+            entry = article.to_dict()
+            entry["status"] = "deferred"
+            entry["cached"] = False
+
         elif args.max_new and new_assessments >= args.max_new:
             entry = article.to_dict()
             entry["status"] = "deferred"
@@ -107,6 +122,8 @@ def main():
 
         else:
             new_assessments += 1
+            if is_youtube(article):
+                new_video_assessments += 1
             entry = article.to_dict()
             entry["cached"] = False
 
@@ -164,6 +181,7 @@ def main():
     print("Cached:", sum(x.get("cached", False) for x in results))
     print("Qualified:", sum(x["qualified"] for x in results))
     print("New assessments:", new_assessments)
+    print("New YouTube assessments:", new_video_assessments)
     print("REPORT:", OUTPUT)
     print("INCREMENTAL SCORING: COMPLETE")
 

@@ -101,8 +101,11 @@ def parse_feed(source: str, channel_id: str, xml: bytes) -> list[Video]:
     if root.tag != atom + "feed":
         raise ValueError("Not a YouTube Atom feed")
     feed_owner = root.findtext(yt + "channelId")
+    # YouTube's Atom feed header can omit the UC prefix although entries retain it.
     if feed_owner and feed_owner != channel_id:
-        raise ValueError("YouTube feed belongs to unexpected channel")
+        if "UC" + feed_owner != channel_id:
+            raise ValueError("YouTube feed belongs to unexpected channel")
+        feed_owner = channel_id
     result = {}
     for entry in root.findall(atom + "entry"):
         video_id = entry.findtext(yt + "videoId")

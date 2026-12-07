@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from ux_daily_brief.article_identity import normalize_url
 from ux_daily_brief.article_pipeline import extract_from_inbox
 from ux_daily_brief.pilot_output import choose_shortlinks, render_with_shortlinks
+from ux_daily_brief.youtube_daily import top_youtube_fallback
 from ux_daily_brief.brief_pipeline import BriefPipelineResult, generate_brief
 from ux_daily_brief.edition_additions import load_additions
 from ux_daily_brief.models import Article
@@ -62,7 +63,7 @@ def generate(day, preview=False):
         for script in ('run_ux_scoring.py', 'run_ux_editorial_review.py', 'run_ux_selection.py'):
             # stdout to stderr, so SSH stdout stays machine-readable JSON.
             result = subprocess.run(
-                ([sys.executable, str(ROOT / 'scripts' / script), '--max-new', '25']
+                ([sys.executable, str(ROOT / 'scripts' / script), '--max-new', '25', '--include-youtube', '--max-youtube-new', '5']
                  if script == 'run_ux_scoring.py' else
                  [sys.executable, str(ROOT / 'scripts' / script), '--pilot-broad']),
                 cwd=ROOT, stdout=sys.stderr, stderr=sys.stderr, check=False,
@@ -89,6 +90,9 @@ def generate(day, preview=False):
         row = rows[key]
         if key in used_ids or normalize_url(row['url']) in used_urls:
             continue
+        # Low-scoring videos are links only; never force them into full articles.
+        if row.get('origin') == 'youtube' and not row.get('qualified', False):
+            continue
         if key in reserved_ids or normalize_url(row['url']) in reserved_urls:
             continue
         orig = originals.get(key)
@@ -110,6 +114,15 @@ def generate(day, preview=False):
     candidates = [(a, e.editorial_classification) for a, e in additions] + candidates
     # Even empty editions are valid during pilot, but record the actual result.
     entries = [asdict(entry) for entry in featured]
+    # Reserve the two highest-scored non-qualified videos in Worth Exploring.
+    # This never adds them as full articles and avoids publication duplicates.
+    fallback_videos = top_youtube_fallback(
+        scoring['results'],
+        blocked_ids=used_ids | reserved_ids | {e.article_id for e in featured},
+        blocked_urls=used_urls | reserved_urls | {normalize_url(e.url) for e in featured},
+        max_links=2,
+    )
+    candidates = [(a, 'weak') for a in fallback_videos] + candidates
     shortlinks = choose_shortlinks(candidates, featured, max_links=7, max_total=15)
     html = render_with_shortlinks(render(entries), shortlinks)
     html_path = REPORT / (f'UX_Daily_Brief_PREVIEW_{day}.html' if preview else f'UX_Daily_Brief_{day}.html')

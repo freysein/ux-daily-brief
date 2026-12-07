@@ -135,3 +135,23 @@ def test_ollama_chunking_and_output_with_fake_http():
     fake = Fake()
     result = ollama_synthesis(VIDEO, transcript(), session=fake)
     assert len(fake.calls) == 2 and result["ux_impact"]
+
+
+def test_real_youtube_atom_header_omits_uc_prefix():
+    from xml.etree import ElementTree as ET
+    payload = atom()
+    root = ET.fromstring(payload)
+    yt = "{http://www.youtube.com/xml/schemas/2015}"
+    root.find(yt + "channelId").text = CHANNEL[2:]
+    result = parse_feed("fireship", CHANNEL, ET.tostring(root))
+    assert len(result) == 1
+    assert result[0].channel_id == CHANNEL
+
+
+def test_unrelated_channel_header_rejected_even_without_uc_prefix():
+    from xml.etree import ElementTree as ET
+    root = ET.fromstring(atom())
+    yt = "{http://www.youtube.com/xml/schemas/2015}"
+    root.find(yt + "channelId").text = "0" * 22
+    with pytest.raises(ValueError, match="unexpected channel"):
+        parse_feed("fireship", CHANNEL, ET.tostring(root))

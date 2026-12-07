@@ -54,7 +54,7 @@ def test_offline_full_pipeline_dry_run(monkeypatch):
         elif "classification" in fields:
             payload = {"classification": "core_ux", "evidence": "Participants compared navigation menus.", "reason": "Usability research is directly relevant."}
         else:
-            payload = {"title": "Testing navigation expectations", "summary": "A synthetic usability session compared two navigation menus while participants completed the same task. Participants described their expectations before choosing menu items. The presenter recommends recording expectations and testing labels with users before changing navigation.", "ux_impact": "Potential implication: Test navigation labels before changing menus.", "category": "UX & Research", "insufficient_context": False}
+            payload = {"title": "Testing navigation expectations", "summary": "A synthetic usability session compared two navigation menus while participants completed the same task. Participants described their expectations before choosing menu items. The presenter recommends recording expectations and testing labels with users before changing navigation. The study provides qualitative observations rather than conversion measurements, so the findings cannot establish improvements to completion rates or business outcomes. The session focuses on menu labels and users' expectations.", "ux_impact": "Potential implication: Test navigation labels before changing menus.", "category": "UX & Research", "insufficient_context": False}
         response = Mock()
         # Local alias avoids shadowing the json module with the payload argument.
         import json as json_module
