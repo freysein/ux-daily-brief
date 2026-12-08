@@ -42,7 +42,8 @@ def test_worth_exploring_labels_videos_and_shows_short_summary():
                                   summaries={movie.article_id: summary})
     assert "Additional reading &amp; watching" in html
     assert "Video · fireship" in html
-    assert summary in html
+    from html import escape
+    assert escape(summary) in html
     assert "UX Impact:" not in html
 
 
