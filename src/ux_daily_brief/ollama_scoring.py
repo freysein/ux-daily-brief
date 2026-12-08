@@ -33,6 +33,7 @@ RESPONSE_SCHEMA = {
             for name in CRITERIA
         },
         "reason": {"type": "string"},
+        "link_summary": {"type": "string", "minLength": 150, "maxLength": 200},
         "ux_impact": {"type": "string"},
         "insufficient_context": {"type": "boolean"},
     },
@@ -51,6 +52,7 @@ class Assessment:
     reason: str
     ux_impact: str
     insufficient_context: bool
+    link_summary: str = ""
 
 
 def assess_article(article: Article) -> Assessment:
@@ -87,6 +89,12 @@ Potential influence on product strategy, customers,
 conversion, efficiency or business outcomes.
 
 Also provide:
+- link_summary: an independent factual 150-200 CHARACTER English synopsis for
+  the 'Worth Exploring' link section. This is not a UX Impact. Use only what
+  the supplied source establishes; attribute unusual scientific or security
+  claims to the speaker or article rather than declaring them verified.
+  Avoid invented findings, generic filler and artificial UX connections.
+  If the material is too thin to provide this accurately, return an empty string.
 - reason: 1-2 concise English sentences explaining the scores.
 - ux_impact: one concise English sentence following the rules below.
 - insufficient_context: a boolean following the decision rule below.
@@ -241,7 +249,8 @@ NEWSLETTER EXCERPT: {evidence}
         )
         data = request_assessment(repair_payload)
 
-    if set(data) != set(RESPONSE_SCHEMA["required"]):
+    required = set(RESPONSE_SCHEMA["required"])
+    if not required.issubset(data) or set(data) - required - {"link_summary"}:
         raise ValueError("Unexpected Ollama response fields")
 
     if type(data["insufficient_context"]) is not bool:
@@ -282,9 +291,17 @@ NEWSLETTER EXCERPT: {evidence}
 
     score = calculate_score(scores)
 
+    synopsis = data.get("link_summary", "")
+    if not isinstance(synopsis, str):
+        synopsis = ""
+    synopsis = " ".join(synopsis.split())
+    if not 150 <= len(synopsis) <= 200:
+        synopsis = ""
+
     return Assessment(
         score=None if data["insufficient_context"] else score,
         reason=data["reason"].strip(),
         ux_impact=data["ux_impact"].strip(),
         insufficient_context=data["insufficient_context"],
+        link_summary=synopsis,
     )

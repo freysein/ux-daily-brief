@@ -10,6 +10,8 @@ from html import escape
 import re
 from urllib.parse import urlsplit
 
+from ux_daily_brief.youtube import is_youtube
+
 _BAD_TITLE = re.compile(
     r"^(?:teilnahmegebühr\s*:|user behavior|the big interview|"
     r"heute um \d{1,2} uhr\s*:|morgen geht.s los\s*:|"
@@ -58,23 +60,35 @@ def choose_shortlinks(candidates, entries, *, max_links=7, max_total=15):
     return links
 
 
-def render_with_shortlinks(original_html: str, links) -> str:
+def render_with_shortlinks(original_html: str, links, *, summaries=None) -> str:
     """Inject an email-safe section into an existing HTML report."""
     if not links:
         return original_html
+    summaries = summaries or {}
     content = [
         '<section style="margin:32px 0 20px; padding:20px 0; border-top:2px solid #ddd;">',
         '<h2 style="font-size:22px; margin:0 0 8px;">Worth Exploring</h2>',
         '<p style="font-size:13px;color:#666;margin:0 0 16px;">',
-        'Additional reading · Original titles and source links only.</p>',
+        'Additional reading &amp; watching · Curated original sources.</p>',
         '<ol style="padding-left:24px;">',
     ]
     for a in links:
+        video = is_youtube(a)
+        caption = summaries.get(a.article_id, "")
+        caption = " ".join(caption.split()) if isinstance(caption, str) else ""
+        if caption and not 150 <= len(caption) <= 200:
+            caption = ""
+        source_label = ("Video · " if video else "Article · ") + a.source
+        summary_html = (
+            f'<div style="font-size:13px;line-height:1.5;color:#374151;'
+            f'margin-top:5px;">{escape(caption)}</div>' if caption else ''
+        )
         content.append(
-            '<li style="margin:0 0 12px;line-height:1.5;">'
+            '<li style="margin:0 0 16px;line-height:1.5;">'
             f'<a href="{escape(a.url, quote=True)}" '
             f'style="color:#145cc2;">{escape(a.title)}</a>'
-            f'<div style="font-size:12px;color:#666;">{escape(a.source)}</div>'
+            f'<div style="font-size:12px;color:#666;">{escape(source_label)}</div>'
+            + summary_html +
             '</li>'
         )
     content.extend(['</ol>', '</section>'])
