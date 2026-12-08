@@ -10,7 +10,7 @@ from html import escape
 import re
 from urllib.parse import urlsplit
 
-from ux_daily_brief.youtube import is_youtube
+from ux_daily_brief.youtube import video_id
 
 _BAD_TITLE = re.compile(
     r"^(?:teilnahmegebühr\s*:|user behavior|the big interview|"
@@ -73,7 +73,7 @@ def render_with_shortlinks(original_html: str, links, *, summaries=None) -> str:
         '<ol style="padding-left:24px;">',
     ]
     for a in links:
-        video = is_youtube(a)
+        video = video_id(a.url) is not None
         caption = summaries.get(a.article_id, "")
         caption = " ".join(caption.split()) if isinstance(caption, str) else ""
         if caption and not 150 <= len(caption) <= 200:
