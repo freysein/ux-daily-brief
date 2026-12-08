@@ -28,3 +28,32 @@ def test_escapes_html_and_inserts_before_body_close():
     html = render_with_shortlinks("<html><body><h1>Brief</h1></body></html>", [link])
     assert "Design &amp; creativity for &lt;everyone&gt;" in html
     assert html.index("Worth Exploring") < html.index("</body>")
+
+
+def test_worth_exploring_labels_videos_and_shows_short_summary():
+    from ux_daily_brief.models import Article
+    movie = Article("fireship", "This is an interesting AI research video",
+                    "https://www.youtube.com/watch?v=abcdefghij1", "", "youtube")
+    summary = ("The video discusses how a recent software change affects users, "
+               "focusing on the technical background and practical implications. "
+               "It presents the speaker's interpretation, not a verified result.")
+    assert 150 <= len(summary) <= 200
+    html = render_with_shortlinks("<html><body></body></html>", [movie],
+                                  summaries={movie.article_id: summary})
+    assert "Additional reading &amp; watching" in html
+    assert "Video · fireship" in html
+    from html import escape
+    assert escape(summary) in html
+    assert "UX Impact:" not in html
+
+
+def test_worth_exploring_article_label_and_escaped_summary():
+    story = candidate(1)
+    summary = ("An article explains how different design decisions affect users "
+               "and describes practical examples that teams can consider. "
+               "The overview remains descriptive and does not invent study outcomes.")
+    assert 150 <= len(summary) <= 200
+    html = render_with_shortlinks("<body></body>", [story],
+                                  summaries={story.article_id: summary})
+    assert "Article · page" in html
+    assert summary in html

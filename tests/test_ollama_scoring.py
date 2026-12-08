@@ -208,3 +208,19 @@ def test_persistent_label_conflict_raises(monkeypatch):
         assess_article(example_article())
 
     assert len(calls) == 2
+
+
+def test_link_summary_150_to_200_characters(monkeypatch):
+    teaser = ("The research reviews digital interface choices through examples "
+              "and discusses how teams evaluate trade-offs in user journeys. "
+              "It reports the speaker's perspective without unsupported claims.")
+    assert 150 <= len(teaser) <= 200
+    mock_response(monkeypatch, model_answer(link_summary=teaser))
+    assert assess_article(example_article()).link_summary == teaser
+
+
+def test_invalid_link_summary_does_not_break_scoring(monkeypatch):
+    mock_response(monkeypatch, model_answer(link_summary="too short"))
+    result = assess_article(example_article())
+    assert result.score is not None
+    assert result.link_summary == ""

@@ -124,7 +124,22 @@ def generate(day, preview=False):
     )
     candidates = [(a, 'weak') for a in fallback_videos] + candidates
     shortlinks = choose_shortlinks(candidates, featured, max_links=7, max_total=15)
-    html = render_with_shortlinks(render(entries), shortlinks)
+    # Short link summaries are generated during scoring from source evidence.
+    # Legacy cached rows can use a sufficiently informative original excerpt.
+    scored_by_id = {row['article_id']: row for row in scoring['results']}
+    link_summaries = {}
+    for article in shortlinks:
+        row = scored_by_id.get(article.article_id, {})
+        synopsis = ' '.join(str(row.get('link_summary') or '').split())
+        if not 150 <= len(synopsis) <= 200:
+            excerpt = ' '.join(str(row.get('excerpt') or article.excerpt or '').split())
+            if len(excerpt) >= 150:
+                synopsis = excerpt[:200].rsplit(' ', 1)[0].rstrip(' ,;:-')
+            else:
+                synopsis = ''
+        if 150 <= len(synopsis) <= 200:
+            link_summaries[article.article_id] = synopsis
+    html = render_with_shortlinks(render(entries), shortlinks, summaries=link_summaries)
     html_path = REPORT / (f'UX_Daily_Brief_PREVIEW_{day}.html' if preview else f'UX_Daily_Brief_{day}.html')
     html_path.write_text(html, encoding='utf-8')
     published_ids = {e.article_id for e in featured} | {a.article_id for a in shortlinks}

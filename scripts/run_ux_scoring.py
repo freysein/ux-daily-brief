@@ -131,6 +131,7 @@ def main():
                 assessment = assess_article(article)
                 entry["reason"] = assessment.reason
                 entry["ux_impact"] = assessment.ux_impact
+                entry["link_summary"] = assessment.link_summary
                 entry["insufficient_context"] = (
                     assessment.insufficient_context
                 )
@@ -150,6 +151,7 @@ def main():
                         "score_components": assessment.score.components,
                         "reason": assessment.reason,
                         "ux_impact": assessment.ux_impact,
+                        "link_summary": assessment.link_summary,
                         "insufficient_context": False,
                     }
                     if not is_youtube(article):
