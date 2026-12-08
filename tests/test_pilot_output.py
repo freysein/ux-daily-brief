@@ -36,7 +36,7 @@ def test_worth_exploring_labels_videos_and_shows_short_summary():
                     "https://www.youtube.com/watch?v=abcdefghij1", "", "youtube")
     summary = ("The video discusses how a recent software change affects users, "
                "focusing on the technical background and practical implications. "
-               "It presents the speaker's interpretation, not an independently verified result.")
+               "It presents the speaker's interpretation, not a verified result.")
     assert 150 <= len(summary) <= 200
     html = render_with_shortlinks("<html><body></body></html>", [movie],
                                   summaries={movie.article_id: summary})
