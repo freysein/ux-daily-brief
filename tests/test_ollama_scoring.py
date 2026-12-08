@@ -213,7 +213,7 @@ def test_persistent_label_conflict_raises(monkeypatch):
 def test_link_summary_150_to_200_characters(monkeypatch):
     teaser = ("The research reviews digital interface choices through examples "
               "and discusses how teams evaluate trade-offs in user journeys. "
-              "It reports the speaker's perspective without asserting unsupported results.")
+              "It reports the speaker's perspective without unsupported claims.")
     assert 150 <= len(teaser) <= 200
     mock_response(monkeypatch, model_answer(link_summary=teaser))
     assert assess_article(example_article()).link_summary == teaser
